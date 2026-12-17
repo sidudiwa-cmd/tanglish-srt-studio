@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tanglish SRT Studio — Zero-Mismatch Subtitles for Premiere Pro</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-dot"></span>
+        <div>
+          <h1>Tanglish SRT Studio</h1>
+          <p>Exact vocal-locked subtitles for Premiere Pro</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="statusBadge" class="badge badge-idle">Ready</span>
+        <button id="copySrtBtn" class="btn btn-secondary" disabled>Copy SRT</button>
+        <button id="downloadSrtBtn" class="btn btn-primary" disabled>Download .SRT</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Left Sidebar: Upload & Controls -->
+      <aside class="sidebar">
+        <section class="card">
+          <h2>1. Upload Shoot Audio / Video</h2>
+          <label id="dropZone" class="drop-zone" for="audioInput">
+            <input
+              id="audioInput"
+              type="file"
+              accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.mkv"
+              hidden
+            />
+            <div class="drop-icon">🎙️</div>
+            <div class="drop-text">
+              <strong id="fileNameLabel">Drop audio or video here</strong>
+              <span>MP3, WAV, M4A, MP4, MOV — live mic recordings supported</span>
+            </div>
+          </label>
+        </section>
+
+        <section class="card">
+          <h2>2. Cloud Speech Engine</h2>
+
+          <label class="field">
+            <span>Provider</span>
+            <select id="providerSelect">
+              <option value="sarvam">Sarvam AI (Saaras v4) — Best for Tanglish</option>
+              <option value="elevenlabs">ElevenLabs (Scribe v2) — Noisy Live Shoots</option>
+              <option value="groq">Groq (Whisper Large v3) — Fast Multilingual</option>
+            </select>
+          </label>
+
+          <div id="sarvamModeWrap" class="field">
+            <span>Tanglish Output Style</span>
+            <select id="modeSelect">
+              <option value="translit">Romanized Tanglish (e.g. "Naan edit pandren")</option>
+              <option value="codemix">Tamil + English Mix (தமிழ் + English)</option>
+              <option value="transcribe">Native Tamil Script</option>
+            </select>
+          </div>
+
+          <label class="field">
+            <span>Language Hint</span>
+            <select id="languageSelect">
+              <option value="ta-IN">Tamil / Tanglish (ta-IN)</option>
+              <option value="en-IN">Indian English (en-IN)</option>
+              <option value="unknown">Auto Detect</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <div class="label-row">
+              <span>API Key</span>
+              <small id="envKeyHint" class="hint-text"></small>
+            </div>
+            <input id="apiKeyInput" type="password" placeholder="Paste API key (saved locally in browser)" />
+          </label>
+
+          <label class="toggle-row">
+            <input id="noiseFilterCheck" type="checkbox" checked />
+            <div>
+              <strong>Live Shoot Noise Filter</strong>
+              <small>Cleans mic room/wind noise without shifting timing</small>
+            </div>
+          </label>
+
+          <button id="generateBtn" class="btn btn-accent full-width" disabled>
+            Generate Exact SRT
+          </button>
+          <p id="progressText" class="progress-text"></p>
+        </section>
+
+        <section class="card">
+          <h2>3. Premiere Timing Tuning</h2>
+          <p class="subnote">Adjust live without re-calling the API</p>
+
+          <div class="preset-row">
+            <button type="button" class="chip" data-preset="reels">Reels (1-3w)</button>
+            <button type="button" class="chip active" data-preset="youtube">YouTube (5w)</button>
+            <button type="button" class="chip" data-preset="podcast">Dialogue (8w)</button>
+          </div>
+
+          <label class="field">
+            <div class="label-row">
+              <span>Pause Split Sensitivity</span>
+              <strong id="pauseVal">280 ms</strong>
+            </div>
+            <input id="pauseRange" type="range" min="100" max="800" step="20" value="280" />
+          </label>
+
+          <label class="field">
+            <div class="label-row">
+              <span>Max Words Per Cue</span>
+              <strong id="wordsVal">4</strong>
+            </div>
+            <input id="wordsRange" type="range" min="1" max="12" step="1" value="4" />
+          </label>
+
+          <label class="field">
+            <div class="label-row">
+              <span>Max Lines</span>
+              <strong id="linesVal">2</strong>
+            </div>
+            <input id="linesRange" type="range" min="1" max="2" step="1" value="2" />
+          </label>
+
+          <label class="field">
+            <div class="label-row">
+              <span>Global Sync Offset</span>
+              <strong id="offsetVal">0 ms</strong>
+            </div>
+            <input id="offsetRange" type="range" min="-500" max="500" step="10" value="0" />
+          </label>
+        </section>
+      </aside>
+
+      <!-- Right Workspace: Waveform, Preview & Cue Table -->
+      <section class="workspace">
+        <div class="card monitor-card">
+          <div class="monitor-screen">
+            <div id="liveCaptionPreview" class="live-caption">
+              Upload audio & click "Generate Exact SRT" to preview vocal-locked captions
+            </div>
+          </div>
+
+          <div class="waveform-wrap">
+            <canvas id="waveformCanvas" height="86"></canvas>
+            <div id="playheadLine" class="playhead-line"></div>
+          </div>
+
+          <div class="player-controls">
+            <button id="playPauseBtn" class="btn btn-secondary" disabled>▶ Play</button>
+            <span id="timeDisplay" class="time-display">00:00.00 / 00:00.00</span>
+            <audio id="audioPlayer" hidden></audio>
+          </div>
+        </div>
+
+        <div class="card cues-card">
+          <div class="cues-header">
+            <div>
+              <h2>Subtitle Cues</h2>
+              <span id="cueStats" class="subnote">No cues yet</span>
+            </div>
+            <div class="tabs">
+              <button id="tabEditor" class="tab active" type="button">Cue Editor</button>
+              <button id="tabRaw" class="tab" type="button">Raw .SRT</button>
+            </div>
+          </div>
+
+          <div id="editorView" class="cue-list"></div>
+          <textarea id="rawSrtView" class="raw-srt hidden" readonly></textarea>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
